@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>FORENSICS.AI — Deepfake Image Forensics &amp; Forgery Localization</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="7" stroke="#8b5cf6" stroke-width="2"/>
+          <path d="M8 14h12M14 8v12" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="2 2"/>
+          <circle cx="14" cy="14" r="4.2" stroke="#ef4444" stroke-width="1.8"/>
+          <circle cx="14" cy="14" r="1.4" fill="#f8fafc"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand__name">FORENSICS<span>.AI</span></div>
+        <div class="brand__sub">Deepfake Image Forensics &amp; Forgery Localization</div>
+      </div>
+    </div>
+
+    <nav class="topnav" aria-label="Primary navigation">
+      <button class="nav-btn is-active" data-route="lab" type="button">Analysis Lab</button>
+      <button class="nav-btn" data-route="dashboard" type="button">Dashboard</button>
+      <button class="nav-btn" data-route="history" type="button">History</button>
+      <button class="nav-btn" data-route="methodology" type="button">Methodology</button>
+      <button class="nav-btn" data-route="reports" type="button">Reports</button>
+      <button class="nav-btn" data-route="about" type="button">About</button>
+    </nav>
+
+    <div class="status-cluster">
+      <span id="modePill" class="pill pill--green"><i class="dot"></i> API + Local</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="route-view" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Forensic Intelligence Dashboard</h1>
+          <p>Aggregated strictly from real locally saved investigations in IndexedDB — no fabricated statistics.</p>
+        </div>
+        <div class="inline-controls">
+          <select id="dashDateFilter" class="input-select"><option value="all">All Time</option><option value="7">Last 7 Days</option><option value="30">Last 30 Days</option></select>
+          <button class="btn btn--primary" data-goto="lab" type="button">New Analysis</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><span>Total Analyzed</span><strong id="kpiTotal">0</strong></div>
+        <div class="kpi-card"><span>Likely Authentic</span><strong id="kpiAuth" style="color:#4ade80">0</strong></div>
+        <div class="kpi-card"><span>AI-Generated Indicators</span><strong id="kpiAi" class="c-pink">0</strong></div>
+        <div class="kpi-card"><span>Deepfake Cases</span><strong id="kpiDf" class="c-orange">0</strong></div>
+        <div class="kpi-card"><span>Manipulation Indicators</span><strong id="kpiMan" class="c-red">0</strong></div>
+        <div class="kpi-card"><span>Partially Manipulated</span><strong id="kpiPart" style="color:#fbbf24">0</strong></div>
+        <div class="kpi-card"><span>Inconclusive</span><strong id="kpiInc" class="c-muted">0</strong></div>
+        <div class="kpi-card"><span>Suspicious Regions</span><strong id="kpiRegs" class="c-cyan">0</strong></div>
+      </div>
+      <div id="dashEmpty" class="card empty-box">
+        <h3>No Investigations Recorded Yet</h3>
+        <p>Run an analysis in the <strong>Analysis Lab</strong> to populate real dashboard metrics, activity timelines, and distribution charts.</p>
+        <button class="btn btn--primary" data-goto="lab" type="button">Open Analysis Lab</button>
+      </div>
+      <div id="dashCharts" class="charts-grid" hidden>
+        <div class="card chart-card"><h3>AI-Generated vs Camera-Origin</h3><canvas id="chDashAi"></canvas></div>
+        <div class="card chart-card"><h3>Deepfake Assessments</h3><canvas id="chDashDf"></canvas></div>
+        <div class="card chart-card"><h3>Manipulation Assessments</h3><canvas id="chDashMan"></canvas></div>
+        <div class="card chart-card"><h3>Model Agreement</h3><canvas id="chDashAgree"></canvas></div>
+        <div class="card chart-card"><h3>Investigation Activity</h3><canvas id="chDashAct"></canvas></div>
+        <div class="card chart-card"><h3>Top Anomaly Categories</h3><canvas id="chDashCat"></canvas></div>
+        <div class="card chart-card"><h3>Model Availability</h3><div id="dashModelTable" class="kv-list"></div></div>
+      </div>
+      <div id="dashRecentCard" class="card pad" hidden>
+        <div class="row-between"><h3>Recent Investigations</h3><button class="link-btn" data-goto="history" type="button">View All →</button></div>
+        <div id="dashRecentList" class="recent-list"></div>
+      </div>
+    </section>
+
+    <!-- ANALYSIS LAB -->
+    <section id="view-lab" class="route-view">
+      <div class="lab-grid">
+        <aside class="card pad stack">
+          <div class="section-label">Image Input</div>
+          <div id="dropzone" class="dropzone" tabindex="0" role="button">
+            <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
+            <div class="dropzone__icon">↑</div>
+            <strong>Drop JPG, PNG or WebP</strong>
+            <span>or click to browse</span>
+          </div>
+          <div id="previewBox" class="preview-box" hidden>
+            <img id="previewImg" alt="preview" />
+            <div class="preview-meta"><strong id="prevName">—</strong><span id="prevDims">—</span><span id="prevSize">—</span></div>
+          </div>
+          <div class="hash-mini" id="hashMini" hidden><span>SHA-256</span><code id="prevHash">—</code></div>
+          <button id="btnStart" class="btn btn--primary" type="button" disabled>START FORENSIC ANALYSIS</button>
+          <div class="btn-row">
+            <button id="btnCancel" class="btn btn--ghost" type="button" hidden>Cancel</button>
+            <button id="btnTestEdit" class="btn btn--ghost" type="button" disabled>Test Edit</button>
+            <button id="btnRemove" class="btn btn--ghost btn--danger" type="button" disabled>Remove</button>
+          </div>
+          <div class="divider"></div>
+          <div class="section-label">Quick Demo Samples</div>
+          <div class="btn-row">
+            <button class="chip chip--green" data-sample="clean" type="button">Clean Portrait</button>
+            <button class="chip chip--red" data-sample="manipulated" type="button">Manipulated</button>
+          </div>
+          <div class="divider"></div>
+          <div class="section-label">Operating Mode</div>
+          <div class="section-label">Detection API Status</div>
+          <div id="sidebarApiStatus" class="model-mini"><div><strong>Sightengine · GenAI &amp; Deepfake</strong><span id="sbSe">Checking…</span></div></div>
+          <div class="model-mini"><div><strong>Reality Defender · Secondary (Optional)</strong><span id="sbRd">Checking…</span></div></div>
+          <p class="hint">Legacy CIFAKE/capcheck classifier is <strong>disabled</strong>. When API analysis is enabled, submitted images are transmitted to Sightengine (and Reality Defender if configured).</p>
+          <div class="seg-group">
+            <button id="opOnline" class="seg-btn is-active" type="button">API + Local</button>
+            <button id="opOffline" class="seg-btn" type="button">Offline Local Only</button>
+          </div>
+          <p id="opHint" class="hint">API mode transmits submitted images to Sightengine for AI/deepfake detection; local forensic checks stay in the browser.</p>
+          <label class="check-row"><input id="chkPatches" type="checkbox" checked /><span>Enable local patch &amp; region analysis</span></label>
+          <label class="check-row"><input id="chkSaveThumb" type="checkbox" /><span>Save thumbnail in local history</span></label>
+          <!-- Keep hidden legacy elements so no stray handler breaks -->
+          <div hidden><button id="btnLoadAi" type="button"></button><button id="btnLoadDf" type="button"></button><span id="stAi"></span><span id="stDf"></span><div id="pgAi"><i id="pgAiBar"></i><span id="pgAiTxt"></span></div><div id="pgDf"><i id="pgDfBar"></i><span id="pgDfTxt"></span></div></div>
+        </aside>
+
+        <section class="card viewer-card">
+          <div class="viewer-toolbar">
+            <div class="tabs">
+              <button class="tab" data-view="original" type="button">Original</button>
+              <button class="tab" data-view="ai" type="button">AI Detection</button>
+              <button class="tab" data-view="deepfake" type="button">Deepfake Evidence</button>
+              <button class="tab" data-view="ela" type="button">ELA</button>
+              <button class="tab" data-view="noise" type="button">Noise</button>
+              <button class="tab" data-view="mask" type="button">Manipulation Mask</button>
+              <button class="tab is-active" data-view="combined" type="button">Combined Overlay</button>
+            </div>
+          </div>
+          <div class="viewer-controls">
+            <div class="zoom-btns">
+              <button id="btnZoomOut" class="icon-btn" type="button">−</button>
+              <span id="zoomReadout" class="mono">100%</span>
+              <button id="btnZoomIn" class="icon-btn" type="button">+</button>
+              <button id="btnZoomReset" class="btn btn--xs btn--ghost" type="button">Reset</button>
+            </div>
+            <label class="opacity-ctrl"><span>Overlay</span><input id="opacitySlider" type="range" min="0" max="100" value="85" /></label>
+            <label class="check-inline"><input id="chkCompare" type="checkbox" /><span>Compare</span></label>
+            <button id="btnFullscreen" class="btn btn--xs btn--ghost" type="button">Fullscreen</button>
+          </div>
+          <div id="pipelineBar" class="pipeline-bar" hidden>
+            <div class="row-between"><strong id="pipeStageText">Initializing…</strong><span id="pipePct" class="mono">0%</span></div>
+            <div class="prog-bar"><i id="pipeFill"></i></div>
+            <div id="pipeSteps" class="pipe-steps"></div>
+          </div>
+          <div id="stageContainer" class="stage">
+            <div id="labEmpty" class="empty-box">
+              <h3>Forensic Analysis Workspace</h3>
+              <p>Upload any image (no original reference required) or load a sample to inspect AI generation, deepfake faces, and universal edits.</p>
+              <div class="btn-row" style="max-width:340px;margin:0 auto">
+                <button class="btn btn--primary" data-sample="manipulated" type="button">Try Manipulated</button>
+                <button class="btn btn--ghost" data-sample="clean" type="button">Clean Portrait</button>
+              </div>
+            </div>
+            <div id="canvasViewport" class="canvas-viewport" hidden>
+              <div id="panLayer" class="pan-layer"><canvas id="mainCanvas"></canvas><div id="scanBeam" class="scan-beam" hidden></div></div>
+            </div>
+            <div id="compareGrid" class="compare-grid" hidden>
+              <figure><canvas id="cmpLeft"></canvas><figcaption>Original Image</figcaption></figure>
+              <figure><canvas id="cmpRight"></canvas><figcaption id="cmpRightLabel">Combined Overlay</figcaption></figure>
+            </div>
+          </div>
+          <div class="viewer-legend">
+            <span class="leg"><i class="sw sw--red"></i> High anomaly</span>
+            <span class="leg"><i class="sw sw--orange"></i> Medium anomaly</span>
+            <span class="leg"><i class="sw sw--yellow"></i> Low anomaly</span>
+            <span class="leg"><i class="sw sw--pink"></i> AI patch</span>
+            <span class="leg"><i class="sw sw--cyan"></i> Face box</span>
+            <span id="stageInfo" class="stage-info"></span>
+          </div>
+          <div id="zoomCard" class="zoom-card" hidden>
+            <div class="row-between"><div><strong id="ziTitle">R1</strong> <span id="ziCoords" class="mono muted"></span></div><button id="btnCloseZoom" class="icon-btn" type="button">✕</button></div>
+            <div class="zoom-body">
+              <figure><canvas id="ziOrig" width="170" height="126"></canvas><figcaption>Original Area</figcaption></figure>
+              <figure><canvas id="ziAnno" width="170" height="126"></canvas><figcaption>Highlighted Area</figcaption></figure>
+              <div class="zi-meta">
+                <div><span class="lbl">Intensity / Confidence</span><strong id="ziInt">—</strong></div>
+                <div><span class="lbl">Category / Anomaly</span><span id="ziType">—</span></div>
+                <div><span class="lbl">Explanation &amp; Alternatives</span><p id="ziExp" style="margin:2px 0 0;color:var(--text-sec);line-height:1.38"></p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="card pad stack">
+          <div class="section-label">Independent Assessments</div>
+          <div id="disagreeBox" class="disagree-box" hidden></div>
+          <article id="cardAi" class="res-card"><div class="res-kicker">A · Sightengine · GenAI Detection</div><div class="row-between"><h3 id="rAiState">Awaiting analysis</h3><span id="rAiScore" class="badge">—</span></div><p id="rAiInterp" class="res-text">Submits the uploaded image to Sightengine (model: genai) for AI-generated assessment.</p><div id="rAiMeta" class="res-foot">Provider: Sightengine (genai)</div></article>
+          <article id="cardDf" class="res-card"><div class="res-kicker">B · Sightengine · Deepfake Detection</div><div class="row-between"><h3 id="rDfState">Awaiting analysis</h3><span id="rDfScore" class="badge">—</span></div><p id="rDfInterp" class="res-text">Submits the uploaded image to Sightengine (model: deepfake) for face-manipulation assessment.</p><div id="rDfMeta" class="res-foot">Provider: Sightengine (deepfake)</div></article>
+          <article id="cardMan" class="res-card"><div class="res-kicker">C · Local Forensic Engine · Image Manipulation Analysis</div><div class="row-between"><h3 id="rManState">Awaiting analysis</h3><span id="rManScore" class="badge">—</span></div><p id="rManInterp" class="res-text">Runs locally in browser: ELA, noise residuals, texture, edge boundaries, cloning, and metadata.</p><div id="rManMeta" class="res-foot">Engine: Local Forensic Engine</div></article>
+          <div class="divider"></div>
+          <div class="section-label">Quick Export</div>
+          <div class="btn-stack">
+            <button id="btnPdf" class="btn btn--primary" type="button" disabled>Download PDF Report</button>
+            <div class="btn-row"><button id="btnJson" class="btn btn--ghost" type="button" disabled>Export JSON</button><button id="btnPng" class="btn btn--ghost" type="button" disabled>Annotated PNG</button></div>
+          </div>
+          <p class="disclaimer-mini">Automated forensic results are investigative indicators, not definitive proof of manipulation or authenticity.</p>
+        </aside>
+      </div>
+
+      <!-- ★ 7-PILLAR INVESTIGATION SUMMARY STRIP ★ -->
+      <section id="summaryStrip" class="card pad">
+        <div class="sum-strip">
+          <div class="sum-pill"><span>IMAGE AUTHENTICITY</span><strong id="sumAuth">Awaiting</strong></div>
+          <div class="sum-pill"><span>AI GENERATION</span><strong id="sumAi">Awaiting</strong></div>
+          <div class="sum-pill"><span>AI EDITING</span><strong id="sumAiEdit">Awaiting</strong></div>
+          <div class="sum-pill"><span>DEEPFAKE</span><strong id="sumDf">Awaiting</strong></div>
+          <div class="sum-pill"><span>TRADITIONAL EDITING</span><strong id="sumTrad">Awaiting</strong></div>
+          <div class="sum-pill"><span>POSSIBLE SOURCE</span><strong id="sumSrc">Unknown</strong></div>
+          <div class="sum-pill"><span>LOCALIZATION</span><strong id="sumLoc">0 regions</strong></div>
+        </div>
+      </section>
+
+      <!-- ★ AUTHORITATIVE API DETECTION & PROVIDER COMPARISON (SIGHTENGINE + REALITY DEFENDER) ★ -->
+      <section id="aiCompareSection" class="card pad">
+        <div class="row-between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0;font-size:16px">API-Powered Image Authenticity &amp; Provider Comparison</h2>
+            <p class="hint">Primary: <strong>Sightengine · GenAI Detection</strong> &amp; <strong>Sightengine · Deepfake Detection</strong> (<code>POST /1.0/check.json</code>, <code>models=genai,deepfake</code>). Optional: <strong>Reality Defender · Secondary Verification (Optional)</strong>. Submitted images are transmitted to enabled external APIs; credentials remain strictly in server <code>.env</code>.</p>
+          </div>
+          <div class="inline-controls">
+            <button id="btnDeepPatchScan" class="btn btn--xs btn--ghost" type="button" disabled title="Sends 5 overlapping crops (4 quadrants + center) to Sightengine genai to localize partial AI edits">Run Deep Patch Scan (5 crops)</button>
+            <span id="mlBackendBadge" class="pill pill--slate">Checking API health…</span>
+          </div>
+        </div>
+
+        <div class="ai-cmp-top" style="margin-top:12px">
+          <div id="aiVerdictBanner" class="ai-verdict">
+            <div><span class="lbl">Final API Assessment</span><strong id="aiVerdictCat">Awaiting image</strong></div>
+            <div><span class="lbl">Provider Comparison</span><strong id="aiAgreementTxt">—</strong></div>
+            <div><span class="lbl">Conservative Thresholds</span><strong id="aiCalTxt">&lt;0.50 low · ≥0.90 high</strong></div>
+            <p id="aiVerdictReason" class="hint" style="grid-column:1/-1;margin-top:2px">Upload an image and analyze to query real backend APIs. Legacy CIFAKE/capcheck browser classification is disabled.</p>
+          </div>
+        </div>
+
+        <div class="ai-cmp-grid" style="margin-top:12px">
+          <div id="aiDetectorCards" class="ai-det-cards">
+            <div class="empty-inline">Analyze an image to view real Sightengine and optional Reality Defender responses.</div>
+          </div>
+          <div class="chart-card-in">
+            <h4>Provider Score Comparison (0–100%)</h4>
+            <canvas id="chDetectorCmp"></canvas>
+            <p>Each provider bar is plotted independently — never averaged across APIs.</p>
+          </div>
+        </div>
+        <p id="apiLocNote" class="hint" style="margin-top:8px">Global API scores do not provide pixel-level localization. Highlighted regions below come strictly from the Local Forensic Engine.</p>
+        <div id="patchScanStatus" class="hint" style="margin-top:4px" hidden></div>
+      </section>
+
+      <!-- ★ POSSIBLE CREATION & EDITING SOURCE PANEL ★ -->
+      <section id="sourceAttributionSection" class="card pad">
+        <div class="row-between" style="flex-wrap:wrap;gap:8px">
+          <div>
+            <h2 style="margin:0;font-size:16px">Possible Creation &amp; Editing Source</h2>
+            <p class="hint">Strict provenance &amp; metadata attribution for generative AI platforms (ChatGPT / OpenAI, Google Gemini, Firefly, Midjourney, Stable Diffusion) and traditional editors (Paint, Photoshop, Canva, PicsArt). Generic AI scores never prove which specific tool created an image.</p>
+          </div>
+          <span id="srcSummaryBadge" class="badge">Unknown</span>
+        </div>
+        <div id="sourceAttrTable" class="ev-table-wrap" style="margin-top:10px">
+          <div class="empty-inline">Analyze an image to inspect tool-attribution evidence across metadata, C2PA markers, and provider outputs.</div>
+        </div>
+      </section>
+
+      <!-- ★ NEW ADDITIVE SECTION: UNIVERSAL OBJECT & MANIPULATION ANALYSIS ★ -->
+      <section id="universalSection" class="card pad">
+        <div class="row-between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0;font-size:16px">Object &amp; Manipulation Analysis</h2>
+            <p class="hint">Independent universal detector for object insertion, removal, manual painting/text, copy-move forgery, compositing, AI-assisted editing, and editing-tool metadata.</p>
+          </div>
+          <div class="inline-controls">
+            <button id="btnMultiEditDemo" class="btn btn--xs btn--ghost" type="button" disabled>Inject Multi-Edit Test</button>
+            <label class="btn btn--xs btn--ghost" style="cursor:pointer">
+              Compare Reference Image
+              <input id="refImageInput" type="file" accept="image/*" hidden disabled />
+            </label>
+            <button id="btnClearRef" class="btn btn--xs btn--ghost btn--danger" type="button" hidden>Clear Ref</button>
+          </div>
+        </div>
+
+        <div id="univFindings" class="findings-row" style="margin-top:10px">
+          <span class="pill pill--slate">Run analysis to screen all manipulation categories</span>
+        </div>
+
+        <div class="univ-grid" style="margin-top:12px">
+          <div class="univ-controls">
+            <div class="section-label" style="margin-bottom:6px">Independent Evidence Overlays</div>
+            <label class="layer-chk"><input type="checkbox" data-layer="heatmap" /><i class="sw sw--indigo"></i> Manipulation Heatmap</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="insertion" checked /><i class="sw sw--red"></i> Object Insertion</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="removal" checked /><i class="sw sw--orange"></i> Object Removal / Inpaint</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="painting" checked /><i class="sw sw--yellow"></i> Manual Painting / Brush</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="textGraphic" checked /><i class="sw sw--teal"></i> Text / Graphic Overlay</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="copymove" checked /><i class="sw sw--purple"></i> Copy-Move Forgery</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="compositing" checked /><i class="sw sw--cyan"></i> Compositing / BG Edit</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="colorLight" checked /><i class="sw sw--lime"></i> Color / Lighting Shift</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="retouch" checked /><i class="sw sw--rose"></i> Face / Body Retouching</label>
+            <label class="layer-chk"><input type="checkbox" data-layer="aiAssisted" checked /><i class="sw sw--pink"></i> AI-Assisted Editing</label>
+            <label class="layer-chk"><input type="checkbox" id="chkRefDiff" disabled /><i class="sw sw--green"></i> Reference Pixel Diff</label>
+
+            <label class="opacity-ctrl" style="margin-top:4px;justify-content:space-between"><span>Opacity</span><input id="univOpacity" type="range" min="10" max="100" value="85" /></label>
+
+            <div class="divider" style="margin:8px 0"></div>
+            <div class="section-label" style="margin-bottom:4px">Editing-Tool Provenance</div>
+            <div id="univToolBox" class="hint">Inspected strictly from EXIF/XMP/PNG/C2PA metadata (head + tail scan) — never guessed from pixels alone.</div>
+          </div>
+
+          <div class="univ-canvas-wrap">
+            <canvas id="univCanvas"></canvas>
+            <div id="univEmptyHint" class="empty-inline">Analyze an image above to view independent multi-category editing &amp; object overlays.</div>
+          </div>
+
+          <div class="univ-regions">
+            <div class="row-between" style="margin-bottom:6px">
+              <div class="section-label">Detected Alterations</div>
+              <span id="univRegCount" class="badge">0</span>
+            </div>
+            <div id="univRegionsList" class="univ-reg-list">
+              <div class="hint">Click any highlighted box to inspect coordinates, category, supporting signals, alternatives, and zoomed view.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="univZoomBox" class="zoom-card" hidden>
+          <div class="row-between">
+            <div><strong id="uzTitle">M1</strong> <span id="uzCoords" class="mono muted"></span></div>
+            <button id="btnCloseUnivZoom" class="icon-btn" type="button">✕</button>
+          </div>
+          <div class="zoom-body">
+            <figure><canvas id="uzOrig" width="170" height="126"></canvas><figcaption>Original Patch</figcaption></figure>
+            <figure><canvas id="uzAnno" width="170" height="126"></canvas><figcaption>Detected Alteration</figcaption></figure>
+            <div class="zi-meta">
+              <div><span class="lbl">Category &amp; Confidence</span><strong id="uzCat">—</strong></div>
+              <div><span class="lbl">Supporting Indicators</span><span id="uzInd">—</span></div>
+              <div><span class="lbl">Alternative Explanations</span><p id="uzAlt" style="margin:2px 0 0;color:var(--text-sec);line-height:1.35"></p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXISTING SUSPICIOUS REGIONS & STRUCTURED EVIDENCE -->
+      <section class="card pad">
+        <div class="row-between">
+          <div><h3 style="margin:0">Suspicious Regions &amp; Evidence Explanations</h3><p class="hint">Click any region to zoom into its exact original-image pixel coordinates.</p></div>
+          <span id="regSummaryBadge" class="badge">0 regions</span>
+        </div>
+        <div id="regionsList" class="regions-grid" style="margin-top:12px">
+          <div class="empty-inline">Run an analysis to populate suspicious regions and structured evidence explanations.</div>
+        </div>
+        <details id="evidenceDrawer" class="drawer">
+          <summary>Structured Evidence Breakdown (Metadata · ML Predictions · Pixel Forensics)</summary>
+          <div id="evGroupStrip" class="ev-group-strip"></div>
+          <div id="structuredEvidence" class="ev-table-wrap"><span class="muted">No analysis yet.</span></div>
+        </details>
+      </section>
+
+      <!-- EXISTING EVIDENCE ANALYTICS -->
+      <section class="card pad">
+        <div class="row-between"><div><h3 style="margin:0">Evidence Analytics (Real Analysis Signals)</h3><p class="hint">Generated directly from the uploaded image — zero simulated or random data.</p></div></div>
+        <div class="charts-grid" style="margin-top:12px">
+          <div class="chart-card-in"><h4>ELA Intensity Distribution</h4><canvas id="chElaHist"></canvas><p>Shows how compression-error magnitudes spread across pixels.</p></div>
+          <div class="chart-card-in"><h4>Noise Residual Distribution</h4><canvas id="chNoiseHist"></canvas><p>Shows high-pass texture/noise consistency across the frame.</p></div>
+          <div class="chart-card-in"><h4>Block Anomaly Score Distribution</h4><canvas id="chBlockHist"></canvas><p>Counts blocks falling into low vs. high anomaly buckets.</p></div>
+          <div class="chart-card-in"><h4>Frequency Periodicity Cues</h4><canvas id="chFreqBands"></canvas><p>Relative residual energy along 2px, 4px, and 8px grids.</p></div>
+          <div class="chart-card-in"><h4>AI Patch Probability</h4><canvas id="chAiPatches"></canvas><p>Populates after loading AI-Image ViT with patch analysis enabled.</p></div>
+          <div class="chart-card-in"><h4>Selected Region vs Surroundings</h4><canvas id="chRegionCmp"></canvas><p>Click any suspicious region above to compare its z-scores.</p></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="view-history" class="route-view" hidden>
+      <div class="page-head">
+        <div><h1>Investigation History</h1><p>Stored locally in your browser via IndexedDB.</p></div>
+        <div class="inline-controls">
+          <input id="histSearch" class="input-text" type="search" placeholder="Search filename or ID…" />
+          <select id="histFilter" class="input-select"><option value="all">All Types</option><option value="ai">AI Flagged</option><option value="deepfake">Deepfake Flagged</option><option value="manip">Manipulation Flagged</option><option value="inconclusive">Inconclusive</option></select>
+          <select id="histSort" class="input-select"><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="regions">Most Regions</option></select>
+          <button id="btnClearHistory" class="btn btn--ghost btn--danger" type="button">Clear All</button>
+        </div>
+      </div>
+      <div id="histDetailCard" class="card pad" hidden>
+        <div class="row-between">
+          <div><h3 id="hdTitle" style="margin:0">Investigation Detail</h3><span id="hdSub" class="mono muted" style="font-size:10.5px"></span></div>
+          <button id="btnCloseHistDetail" class="icon-btn" type="button">✕</button>
+        </div>
+        <div id="hdBody" class="kv-list" style="margin-top:10px"></div>
+      </div>
+      <div id="historyContainer" class="history-list"></div>
+    </section>
+
+    <!-- METHODOLOGY -->
+    <section id="view-methodology" class="route-view" hidden>
+      <div class="page-head"><div><h1>Scientific Methodology</h1><p>End-to-end forensic workflow and explicit limits on what each method can and cannot establish.</p></div></div>
+      <div class="card pad">
+        <div class="section-label" style="margin-bottom:8px">Investigation Pipeline</div>
+        <div class="pipe-steps">
+          <span class="pipe-chip is-done">Image Upload</span>
+          <span class="pipe-chip is-done">→ Image Validation</span>
+          <span class="pipe-chip is-done">→ Metadata Inspection</span>
+          <span class="pipe-chip is-done">→ AI Detection</span>
+          <span class="pipe-chip is-done">→ Deepfake Detection</span>
+          <span class="pipe-chip is-done">→ Manipulation Analysis</span>
+          <span class="pipe-chip is-done">→ Region Localization</span>
+          <span class="pipe-chip is-done">→ Evidence Fusion</span>
+          <span class="pipe-chip is-active">→ Final Report</span>
+        </div>
+      </div>
+      <div class="method-grid">
+        <div class="card method-card"><span>01</span><h3>Image Acquisition</h3><p>Decodes JPG, JPEG, PNG, and WebP locally, preserving original dimensions and coordinate scales.</p></div>
+        <div class="card method-card"><span>02</span><h3>Metadata Examination</h3><p>Inspects EXIF, XMP, PNG tEXt/iTXt, C2PA, and editing-software tags (Paint, Photoshop, Lightroom, Canva, PicsArt, GIMP, Snapseed).</p></div>
+        <div class="card method-card"><span>03</span><h3>AI Image Detection</h3><p>Smaug (backend primary) + independent Swin/SigLIP comparator + optional legacy browser ViT (5 overlapping patches).</p></div>
+        <div class="card method-card"><span>04</span><h3>Deepfake Detection</h3><p>Face detection first (multi-face capable), cropping each face before face-specific classification.</p></div>
+        <div class="card method-card"><span>05</span><h3>Universal Editing &amp; Forensics</h3><p>ELA, Laplacian noise, Sobel edges, flat-plateau paint/text check, smooth inpaint/retouch islands, copy-move block matching, lighting shifts, and directional resampling ratio.</p></div>
+        <div class="card method-card"><span>06</span><h3>Region Localization</h3><p>Continuous Red/Orange/Yellow maps and independent category bounding boxes mapped back to original pixel coordinates.</p></div>
+        <div class="card method-card"><span>07</span><h3>Evidence Fusion</h3><p>Keeps AI, Deepfake, and Manipulation findings independent, surfacing multi-label edits and Model Disagreement without silently averaging incompatible scores.</p></div>
+        <div class="card method-card"><span>08</span><h3>Forensic Reporting</h3><p>Exports SHA-256 digests, model versions, coordinates, maps, and limitations into PDF, JSON, and PNG.</p></div>
+      </div>
+      <div class="card pad">
+        <h3 style="margin-top:0">What Each Method Can &amp; Cannot Establish</h3>
+        <div class="ev-table-wrap">
+          <table class="ev-table">
+            <thead><tr><th>Method</th><th>What It Can Establish</th><th>What It Cannot Establish</th></tr></thead>
+            <tbody>
+              <tr><td><strong>EXIF / XMP / C2PA Metadata</strong></td><td>Whether software, camera, or provenance tags are literally present in file headers.</td><td>Authenticity when missing (most social platforms strip metadata); tags can also be spoofed.</td></tr>
+              <tr><td><strong>AI-Image Classifiers</strong></td><td>Statistical similarity to known AI-generated vs. real photographic distributions.</td><td>Definitive proof of origin or object-level localization from a whole-image score alone.</td></tr>
+              <tr><td><strong>Deepfake Face Detector</strong></td><td>Face-level synthetic/manipulation likelihood on detected face crops.</td><td>Whether non-face regions were altered, or distinguishing mild beauty filters from swaps.</td></tr>
+              <tr><td><strong>ELA / Noise / Edges / Copy-Move</strong></td><td>Localized compression, noise-collapse, color-temp, and repeating-block anomalies.</td><td>Which editing app was used, or proof of forgery without ruling out resizing/re-compression/bokeh.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="view-reports" class="route-view" hidden>
+      <div class="page-head"><div><h1>Forensic Reports Hub</h1><p>Download reports from the active investigation or saved local history.</p></div></div>
+      <div class="card pad">
+        <h3>Current Active Investigation</h3>
+        <p id="repActiveSummary" class="hint">No active analysis in the current session.</p>
+        <div class="inline-controls" style="margin-top:12px">
+          <button id="repBtnPdf" class="btn btn--primary" type="button" disabled>Download PDF Report</button>
+          <button id="repBtnJson" class="btn btn--ghost" type="button" disabled>Download JSON</button>
+          <button id="repBtnPng" class="btn btn--ghost" type="button" disabled>Export Annotated PNG</button>
+        </div>
+      </div>
+      <div class="card pad"><h3>Saved History JSON Exports</h3><div id="repHistoryList" class="recent-list"></div></div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="view-about" class="route-view" hidden>
+      <div class="page-head"><div><h1>About FORENSICS.AI</h1><p>ISB Cardiff Hackathon · Deepfake Image Forensics &amp; Forgery Localization — Team M. Dhanush · V. Sai Rupesh · S. Chaitu · K. Harsha</p></div></div>
+      <div class="about-grid">
+        <div class="card pad"><h3>Active Models &amp; Forensic Engines</h3><div id="aboutActiveModels" class="kv-list"></div></div>
+        <div class="card pad"><h3>Planned Research Checkpoints</h3><div id="aboutPlannedModels" class="kv-list"></div><p class="hint" style="margin-top:10px">Training ConvNeXt, EfficientNet-B3, XceptionNet, and U-Net/SegFormer requires Python + PyTorch, GPU compute, and licensed datasets (GenImage, FaceForensics++, Celeb-DF, CASIA/IMD2020).</p></div>
+      </div>
+      <div class="card pad">
+        <h3>AI Image Detector Audit (Architecture, License &amp; Role)</h3>
+        <div id="aboutAuditTable" class="ev-table-wrap"></div>
+      </div>
+    </section>
+
+    <footer class="footer"><span><strong>FORENSICS.AI</strong> · ISB Cardiff Hackathon · Deepfake Image Forensics &amp; Forgery Localization</span><span>Built by M. Dhanush · V. Sai Rupesh · S. Chaitu · K. Harsha</span></footer>
+  </main>
+
+  <section id="printReport" class="print-report" aria-hidden="true">
+    <div class="pr-head"><div><div class="pr-kicker">FORENSICS.AI · DIGITAL IMAGE FORENSICS REPORT</div><h1>Forensic Investigation Summary</h1><p id="prMeta">—</p></div><div id="prInvId" class="pr-badge">INV-—</div></div>
+    <div class="pr-grid3">
+      <div><strong>AI-Generated Detection</strong><span id="prAi">—</span><p id="prAiExp"></p></div>
+      <div><strong>Deepfake Detection</strong><span id="prDf">—</span><p id="prDfExp"></p></div>
+      <div><strong>Image Manipulation</strong><span id="prMan">—</span><p id="prManExp"></p></div>
+    </div>
+    <div class="pr-imgs">
+      <figure><img id="prImgOrig" alt="Original"/><figcaption>Original Image</figcaption></figure>
+      <figure><img id="prImgComb" alt="Annotated"/><figcaption>Combined Overlay</figcaption></figure>
+      <figure><img id="prImgUniv" alt="Universal Editing"/><figcaption>Object &amp; Manipulation Map</figcaption></figure>
+      <figure><img id="prImgEla" alt="ELA"/><figcaption>ELA Compression Map</figcaption></figure>
+      <figure><img id="prImgNoise" alt="Noise"/><figcaption>Noise Residual Map</figcaption></figure>
+      <figure><img id="prImgDf" alt="Face"/><figcaption>Deepfake / Face Evidence</figcaption></figure>
+    </div>
+    <div class="pr-cols">
+      <div><h3>Suspicious Regions &amp; Universal Edits</h3><div id="prRegions">—</div></div>
+      <div><h3>Models, Editing Tools &amp; Metadata</h3><div id="prDetails">—</div></div>
+    </div>
+    <div class="pr-hash"><strong>SHA-256 Integrity Hash:</strong> <code id="prHash">—</code></div>
+    <p class="pr-disc"><strong>Limitations &amp; Disclaimer:</strong> Automated forensic results are investigative indicators, not definitive proof of manipulation or authenticity. Compression, resizing, screenshots, and social media processing can introduce misleading signals. Reference-free methods cannot verify original image history.</p>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="history-store.js"></script>
+  <script src="charts.js"></script>
+  <script src="forensics-engine.js"></script>
+  <script src="universal-manipulation.js"></script>
+  <script src="ml-classifier.js"></script>
+  <script src="api-detector.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

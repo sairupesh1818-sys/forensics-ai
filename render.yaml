@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: forensics-ai
+    runtime: node
+    plan: free
+    buildCommand: "npm run check"
+    startCommand: "npm start"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: SIGHTENGINE_API_USER
+        sync: false
+      - key: SIGHTENGINE_API_SECRET
+        sync: false
+      - key: REALITY_DEFENDER_API_KEY
+        sync: false

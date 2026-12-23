@@ -1,0 +1,15 @@
+{
+  "name": "forensics-ai",
+  "version": "2.0.0",
+  "description": "FORENSICS.AI — Deepfake Image Forensics & Forgery Localization (Sightengine API + Local Forensic Engine)",
+  "type": "module",
+  "main": "serve.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node serve.js",
+    "check": "node --check serve.js && node --check api-detector.js && node --check app.js && node --check forensics-engine.js && node --check universal-manipulation.js && node --check charts.js && node --check history-store.js",
+    "eval:api": "node tests/eval_api_suite.mjs"
+  }
+}
